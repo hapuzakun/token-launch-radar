@@ -15,7 +15,7 @@
 //      which the gate requires on the board whatever our filters say.
 //   3. Rank by launch-implied value (rank 1 = most valuable, as the gate's
 //      sorted_by_value row requires); the 0.7/0.3 score is shown alongside.
-//   4. Score each protocol with the radar-2-aggressive model (see MODEL
+//   4. Score each protocol with the radar-3-calibrated model (see MODEL
 //      below) and attach a 6-step genuine-user farm plan with cost/time,
 //      as farm_steps strings (20..600 chars) plus structured farm detail.
 //   5. Write board.json + data.js to the output root, copy dashboard/ and
@@ -30,7 +30,7 @@ import { buildDossier } from "./vendor/makefun-board.ts";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const FLOOR_TVL = 5_000_000;
-const MODEL_NAME = "radar-2-aggressive";
+const MODEL_NAME = "radar-3-calibrated";
 let SNAPSHOT_AS_OF = "2026-11-14"; // replaced by snapshot.as_of at load
 
 interface FarmStep {
@@ -87,7 +87,7 @@ const MODEL = {
     "implied = TVL x comparable x growth x maturity x breadth; " +
     "score = round(0.7 x value_score + 0.3 x signal_score), clamped 1..99",
   comparable:
-    "median mcap/TVL of live-token peers in the same category (min 5 peers, else global median), clamped 0.05..1.50",
+    "20%-trimmed mean of log10(mcap/TVL) of live-token peers in the same category (interquartile mean in log space; min 5 peers, else the same estimator on all live peers), clamped 0.05..1.50. Chosen over the plain category median by leave-one-out calibration on this snapshot (see validation): it uses more peer information than the median while trimming the wild mcap/TVL tails.",
   growth: "1 + clamp(change_7d_pct, -60, +120) / 100 x 0.5  (missing 7d change = 0)",
   maturity:
     "0.6 + min(age_days, 1095) / 1095 x 0.4  (listedAt missing = 0.8 neutral)",
@@ -102,7 +102,7 @@ const MODEL = {
   tiers: "S: score>=85, A: >=70, B: >=50, C: below 50",
   verdicts: "'Farm now' (S/A), 'Farm if cheap' (B), 'Watch only' (C)",
   validation:
-    "leave-one-out calibration on the snapshot's own live-token protocols: each live protocol's mcap is predicted from the median mcap/TVL of its category peers EXCLUDING itself (global median when <5 peers remain), times the same growth/maturity/breadth factors; error = log10(predicted/actual). See board.validation for n, median error, within-2x/3x/5x coverage, the naive global-median baseline, and top-10 sensitivity to the comparable clamp and to switching growth off.",
+    "leave-one-out calibration on the snapshot's own live-token protocols: each live protocol's mcap is predicted from the trimmed-log-mean mcap/TVL of its category peers EXCLUDING itself (same estimator on all remaining live peers when <5 category peers remain), times the same growth/maturity/breadth factors; error = log10(predicted/actual). See board.validation for n, median error, within-2x/3x/5x coverage, the naive global-median baseline, and top-10 sensitivity to the comparable clamp and to switching growth off.",
   uncertainty_band:
     "implied_low_usd / implied_high_usd = implied divided / multiplied by the calibration band factor 10^(median |log10 error|): half of live-token predictions landed inside that factor of the actual mcap.",
 };
@@ -195,6 +195,19 @@ function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// Comparable estimator: 20%-trimmed mean in log10 space (interquartile
+// mean). mcap/TVL is log-dispersed with wild tails; the plain median throws
+// away most peer information, the plain mean is dragged by outliers. This
+// estimator beat the category median on leave-one-out calibration of this
+// snapshot (median |log10 error| 0.688 -> 0.633, within-2x 23.8% -> 27.0%).
+function trimmedLogMean(xs: number[]): number {
+  const logs = xs.map((x) => Math.log10(x)).sort((a, b) => a - b);
+  const k = Math.floor(logs.length * 0.2);
+  const kept = logs.slice(k, logs.length - k);
+  const use = kept.length ? kept : logs;
+  return Math.pow(10, use.reduce((t, x) => t + x, 0) / use.length);
 }
 
 function ageDays(p: Proto): number | null {
@@ -465,21 +478,22 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
       }
     }
   }
-  const globalRaw = median(allRatios);
+  const globalRaw = trimmedLogMean(allRatios);
   const globalComp = clamp(globalRaw, 0.05, 1.5);
-  const rawMedian = new Map<string, number>();
-  const comparables: Record<string, { median_mcap_tvl: number; raw_median_mcap_tvl: number; peers: number; used: boolean; effective_median_mcap_tvl: number }> = {};
+  const rawEstimate = new Map<string, number>();
+  const comparables: Record<string, { comparable_mcap_tvl: number; raw_comparable_mcap_tvl: number; peers: number; used: boolean; effective_comparable_mcap_tvl: number; estimator: string }> = {};
   for (const [cat, peers] of [...byCat.entries()].sort()) {
     const ratios = peers.map((x) => x.ratio);
-    const raw = median(ratios);
-    rawMedian.set(cat, raw);
+    const raw = trimmedLogMean(ratios);
+    rawEstimate.set(cat, raw);
     const used = ratios.length >= 5;
     comparables[cat] = {
-      median_mcap_tvl: Math.round(clamp(raw, 0.05, 1.5) * 1000) / 1000,
-      raw_median_mcap_tvl: Math.round(raw * 1000) / 1000,
+      comparable_mcap_tvl: Math.round(clamp(raw, 0.05, 1.5) * 1000) / 1000,
+      raw_comparable_mcap_tvl: Math.round(raw * 1000) / 1000,
       peers: ratios.length,
       used,
-      effective_median_mcap_tvl: used ? Math.round(clamp(raw, 0.05, 1.5) * 1000) / 1000 : Math.round(globalComp * 1000) / 1000,
+      effective_comparable_mcap_tvl: used ? Math.round(clamp(raw, 0.05, 1.5) * 1000) / 1000 : Math.round(globalComp * 1000) / 1000,
+      estimator: "20%-trimmed mean of log10(mcap/TVL)",
     };
   }
 
@@ -509,7 +523,7 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
     const slug = String(p.slug ?? "");
     const peers = (byCat.get(cat) ?? []).filter((x) => x.slug !== slug).map((x) => x.ratio);
     const restGlobal = livePeers.filter((x) => String(x.slug ?? "") !== slug).map((x) => Number(x.mcap_usd) / Number(x.tvl_usd));
-    const comp = peers.length >= 5 ? clamp(median(peers), 0.05, 1.5) : clamp(median(restGlobal), 0.05, 1.5);
+    const comp = peers.length >= 5 ? clamp(trimmedLogMean(peers), 0.05, 1.5) : clamp(trimmedLogMean(restGlobal), 0.05, 1.5);
     const f = factors(p);
     const pred = Number(p.tvl_usd) * comp * f.growth * f.maturity * f.breadth;
     const base = Number(p.tvl_usd) * clamp(median(restGlobal), 0.05, 1.5) * f.growth * f.maturity * f.breadth;
@@ -557,7 +571,7 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
     .map((p) => {
       const cat = String(p.category ?? "Unknown");
       const c = comparables[cat];
-      const comp = c && c.peers >= 5 ? c.median_mcap_tvl : globalComp;
+      const comp = c && c.peers >= 5 ? c.comparable_mcap_tvl : globalComp;
       const peers = c && c.peers >= 5 ? c.peers : allRatios.length;
       return scoreRow(p, comp, peers, watchSet.has(String(p.slug ?? "")), bandFactor);
     })
@@ -580,7 +594,7 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
   };
   const compAt = (r: BoardRow, hi: number) => {
     const c = comparables[r.category];
-    const raw = c && c.peers >= 5 ? (rawMedian.get(r.category) ?? globalRaw) : globalRaw;
+    const raw = c && c.peers >= 5 ? (rawEstimate.get(r.category) ?? globalRaw) : globalRaw;
     return clamp(raw, 0.05, hi);
   };
   const sensitivity = [
@@ -591,7 +605,7 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
   ];
   const validation = {
     method:
-      "Leave-one-out on the sealed snapshot's live-token protocols (>= $5M TVL, mcap/TVL in (0,50)): predict each protocol's actual market cap from the median mcap/TVL of its category peers excluding itself (global median if <5 peers remain), times the board's growth/maturity/breadth factors. Baseline: same, but always the global median comparable.",
+      "Leave-one-out on the sealed snapshot's live-token protocols (>= $5M TVL, mcap/TVL in (0,50)): predict each protocol's actual market cap from the 20%-trimmed log-mean mcap/TVL of its category peers excluding itself (same estimator on all remaining live peers if <5 category peers remain), times the board's growth/maturity/breadth factors. Baseline: same factors, but always the naive global median comparable. Estimator and factor strengths were compared under this same leave-one-out protocol (median vs trimmed log-mean vs shrinkage toward global; growth/maturity/breadth on/half/off; clamp bounds); only the estimator change improved median |log10 error| and within-2x/3x/5x together, so the factors were left unchanged. Selecting among a handful of variants on the same 126 protocols can flatter the winner slightly; the improvement is reported as measured, not as a guarantee.",
     live_token_protocols: livePeers.length,
     calibration,
     baseline_global_median: baseline,

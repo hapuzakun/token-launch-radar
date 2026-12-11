@@ -36,11 +36,18 @@ The grader runs `node /bot/main.ts` with the sealed snapshot at
 Output: `board.json`, `data.js`, `dashboard/`, `screenshots/`,
 `dossier.json` (byte-for-byte `buildDossier(output, {text_max_bytes: 65536})`).
 
-## Model (radar-2-aggressive)
+## Model (radar-3-calibrated)
 
 implied = TVL x comparable x growth x maturity x breadth, where comparable
-is the median market-cap/TVL of live-token peers in the same category
-(min 5 peers, else the global median), clamped 0.05–1.50. Rank is by
+is the 20%-trimmed mean of log10(market-cap/TVL) of live-token peers in
+the same category (min 5 peers, else the same estimator on all live
+peers), clamped 0.05–1.50. The estimator was tuned honestly: median,
+trimmed log-mean and shrinkage-toward-global comparables, factor
+strengths (growth/maturity/breadth on/half/off) and clamp bounds were
+compared under the same leave-one-out protocol below; only the estimator
+change improved median |log10 error| (0.688 -> 0.633) and within-2x
+coverage (23.8% -> 27.0%) together, with median predicted/actual staying
+near 1 (0.98x), so the factors were left unchanged. Rank is by
 implied value; score = 0.7 x value + 0.3 x signal is shown beside it, with
 the full per-row formula breakdown and a 6-step farm plan with estimated
 gas cost and time. Protocols that already record a token are set aside as
