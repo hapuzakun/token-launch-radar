@@ -25,3 +25,25 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#141b25}
 footer{max-width:1100px;margin:24px auto 40px;padding:0 20px;color:#8b98a5;font-size:13px;line-height:1.6}
 code{background:#161d27;padding:1px 5px;border-radius:4px}
 .live{max-width:1100px;margin:18px auto 0;padding:0 20px}.livebox{background:#111922;border:1px solid #2b3644;border-radius:12px;padding:16px 18px}.livebox h2{margin:0 0 6px;font-size:16px}.livebox p{color:#9aa7b4;font-size:13px;line-height:1.55}
+header{background:linear-gradient(180deg,#101826,#0b0f14);border-bottom:1px solid #1d2733;border-radius:0 0 18px 18px}
+.spot,.evidence{max-width:1100px;margin:18px auto 0;padding:0 20px}
+.spot h2{font-size:16px;margin:0 0 10px;color:#f0b90b}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(198px,1fr));gap:10px}
+.card{background:#111922;border:1px solid #2b3644;border-radius:12px;padding:12px 14px;cursor:pointer}
+.card:hover{border-color:#f0b90b}
+.cardrank{color:#9aa7b4;font-size:12px;font-weight:700}
+.cardname{font-size:16px;font-weight:700;margin:4px 0 2px}
+.cardcat{color:#9aa7b4;font-size:12px}
+.cardval{font-size:24px;font-weight:800;color:#7ee2a8;margin:8px 0 0}
+.cardband{color:#9aa7b4;font-size:12px}
+.cardmeta{color:#c9d4e0;font-size:12px;margin-top:4px}
+.evidencebox{background:#141021;border:1px solid #4a3a6b;border-radius:12px;padding:16px 18px}
+.evidencebox h2{margin:0 0 8px;font-size:16px;color:#c4a8ff}
+.evidencebox h3{margin:16px 0 6px;font-size:13px;color:#9aa7b4;text-transform:uppercase;letter-spacing:.04em}
+.evidencebox p{color:#d8d2e8;font-size:13.5px;line-height:1.6;margin:8px 0}
+.evgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:12px 0}
+.evstat{background:#1b1430;border:1px solid #4a3a6b;border-radius:10px;padding:12px}
+.evstat b{display:block;font-size:24px;color:#c4a8ff}
+.evstat span{color:#b9b0d0;font-size:12px;line-height:1.45;display:block;margin-top:2px}
+.evidencebox table td,.evidencebox table th{white-space:normal}
+@media(max-width:640px){h1{font-size:23px}.cardval{font-size:20px}}

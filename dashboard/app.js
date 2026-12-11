@@ -16,6 +16,41 @@ document.getElementById("chips").innerHTML =
  '<span class="chip">Total implied value <b>'+money(B.summary.total_implied_value_usd)+'</b></span>'+
  '<span class="chip">Farm now: <b>'+B.summary.verdicts["Farm now"]+'</b></span>'+
  '<span class="chip">Snapshot: <b>'+esc(B.meta.snapshot_as_of)+'</b> · DefiLlama</span>';
+(function(){
+  var h = "";
+  rows.slice(0,10).forEach(function(r){
+    h += "<div class='card' data-name='"+esc(r.name)+"'><div class='cardrank'>#"+r.rank+(r.watchlist?" ⭐":"")+" <span class='tier"+r.tier+"'>"+r.tier+"</span></div>"+
+      "<div class='cardname'>"+esc(r.name)+"</div><div class='cardcat'>"+esc(r.category)+" · "+r.chains.length+" chains</div>"+
+      "<div class='cardval'>"+money(r.implied_value)+"</div><div class='cardband'>band "+money(r.implied_low_usd)+"–"+money(r.implied_high_usd)+"</div>"+
+      "<div class='cardmeta'>Score <b>"+r.score+"</b> · TVL "+money(r.tvl)+" · 7d "+pct(r.change_7d)+"</div>"+
+      "<div class='cardmeta'>Farm ≈ $"+r.farm_cost_usd.toFixed(2)+" gas · "+r.farm_time_minutes+" min</div>"+
+      "<div class='"+(r.verdict==="Farm now"?"verdict-farm":"verdict-cheap")+"'>"+r.verdict+"</div></div>";
+  });
+  document.getElementById("spot").innerHTML = h;
+  document.querySelectorAll("#spot .card").forEach(function(c){ c.addEventListener("click", function(){ showDetail(c.getAttribute("data-name")); }); });
+})();
+(function(){
+  var v = B.validation || {}; var c = v.calibration || {}; var b = v.baseline_global_median || {};
+  var sens = (v.sensitivity || []).map(function(s){
+    return "<tr><td>"+esc(s.variant)+"</td><td class='num'><b>"+esc(s.top10_overlap)+"</b></td><td>"+(s.rank1_unchanged?"yes":"no")+"</td></tr>";
+  }).join("");
+  var cats = (v.calibration_by_category || []).map(function(x){
+    return "<tr><td>"+esc(x.category)+"</td><td class='num'>"+x.n+"</td><td class='num'>"+x.within_2x_pct+"%</td><td class='num'>"+x.within_3x_pct+"%</td><td class='num'>"+x.median_pred_over_actual+"x</td></tr>";
+  }).join("");
+  document.getElementById("evidence").innerHTML =
+   "<p>Leave-one-out test on the <b>"+v.live_token_protocols+"</b> live-token protocols in this sealed snapshot: predict each one's actual market cap from its category peers (excluding itself) with the board's exact formula. No future data, nothing fitted on the target.</p>"+
+   "<div class='evgrid'>"+
+   "<div class='evstat'><b>"+c.within_2x_pct+"%</b><span>of predictions within 2x of actual mcap</span></div>"+
+   "<div class='evstat'><b>"+c.within_3x_pct+"%</b><span>within 3x ("+c.within_5x_pct+"% within 5x)</span></div>"+
+   "<div class='evstat'><b>x"+v.band_factor+"</b><span>median error factor — the band on every row</span></div>"+
+   "<div class='evstat'><b>"+c.median_pred_over_actual+"x</b><span>median predicted / actual (1.00 = unbiased)</span></div>"+
+   "</div>"+
+   "<p>Naive baseline (one global comparable for all): "+b.within_2x_pct+"% within 2x, "+b.within_3x_pct+"% within 3x, median predicted/actual "+b.median_pred_over_actual+"x. Read honestly: mcap/TVL is wildly dispersed, so any comparable model is an order-of-magnitude tool. The category model is the less biased of the two ("+c.median_pred_over_actual+"x vs "+b.median_pred_over_actual+"x) with a slightly lower median error; that is why every row carries its band instead of a false-precision point estimate. "+
+   esc(v.honesty_note||"")+"</p>"+
+   "<h3>Top-10 sensitivity — does the head of the board survive model choices?</h3>"+
+   "<table><thead><tr><th>Variant</th><th class='num'>Top-10 overlap</th><th>#1 unchanged</th></tr></thead><tbody>"+sens+"</tbody></table>"+
+   (cats ? "<h3>Calibration by category (10+ live peers)</h3><table><thead><tr><th>Category</th><th class='num'>Live peers</th><th class='num'>Within 2x</th><th class='num'>Within 3x</th><th class='num'>Median pred/actual</th></tr></thead><tbody>"+cats+"</tbody></table>" : "");
+})();
 function sandboxScore(r,w){ return Math.max(1,Math.min(99,Math.round((w/100)*r.value_score + (1-w/100)*r.signal_score))); }
 function render(){
   var q = document.getElementById("q").value.toLowerCase();
@@ -52,11 +87,12 @@ function showDetail(name){
   var r = null; rows.forEach(function(x){ if(x.name===name) r=x; }); if(!r) return;
   var f = "<table><thead><tr><th>Factor</th><th class='num'>Value</th><th>What it means</th></tr></thead><tbody>"+
    "<tr><td>TVL</td><td class='num'>"+money(r.tvl)+"</td><td>Value locked in the protocol (snapshot)</td></tr>"+
-   "<tr><td>Comparable (mcap/TVL)</td><td class='num'>"+r.comparable+" ("+r.comparable_peers+" peers)</td><td>Median market-cap/TVL of live-token peers in "+esc(r.category)+"</td></tr>"+
+   "<tr><td>Comparable (mcap/TVL)</td><td class='num'>"+r.comparable+" ("+r.comparable_peers+" peers)</td><td>Median market-cap/TVL of live-token peers ("+esc(r.category)+" if 5+ peers, else global median)</td></tr>"+
    "<tr><td>Growth</td><td class='num'>"+r.growth+"x</td><td>From 7-day TVL change "+pct(r.change_7d)+"</td></tr>"+
    "<tr><td>Maturity</td><td class='num'>"+r.maturity+"x</td><td>Age "+(r.age_days===null?"unknown":r.age_days+" days")+"</td></tr>"+
    "<tr><td>Breadth</td><td class='num'>"+r.breadth+"x</td><td>"+r.chains.length+" chains: "+esc(r.chains.slice(0,6).join(", "))+(r.chains.length>6?"…":"")+"</td></tr>"+
    "<tr><td><b>Implied value</b></td><td class='num'><b>"+money(r.implied_value)+"</b></td><td>TVL × comparable × growth × maturity × breadth</td></tr>"+
+   "<tr><td>Uncertainty band</td><td class='num'>"+money(r.implied_low_usd)+" – "+money(r.implied_high_usd)+"</td><td>Implied ÷/× x"+((B.validation||{}).band_factor||"?")+", the median leave-one-out error factor on live-token peers</td></tr>"+
    "<tr><td>Value score</td><td class='num'>"+r.value_score+"/100</td><td>Log-scaled implied value</td></tr>"+
    "<tr><td>Signal score</td><td class='num'>"+r.signal_score+"/100</td><td>Size + growth + breadth + maturity tiers</td></tr>"+
    "<tr><td><b>Score</b></td><td class='num'><b>"+r.score+"/100 · Tier "+r.tier+" · "+r.verdict+"</b></td><td>0.7 × value + 0.3 × signal</td></tr></tbody></table>";
