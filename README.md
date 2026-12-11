@@ -21,9 +21,8 @@ Prize $1,325 · deadline 2026-12-14 10:00 UTC · account @hapus-akun.
   + `app.js` (under 64 KB, no network, no external addresses). It reads
   `../data.js`, which `main.ts` writes beside `dashboard/` in the output.
 - `screenshots/` — board, protocol detail, filtered view (3 PNGs).
-- `board.json`, `data.js`, `dossier.json` at the root — the generated
-  output of the last local run, kept for review; the grader regenerates
-  them into `/output` by running `main.ts`.
+- Generated `board.json` / `data.js` / `dossier.json` are not committed;
+  the grader regenerates them into `/output` by running `main.ts`.
 - `LICENSE` — MIT.
 
 ## Run
@@ -47,6 +46,19 @@ the full per-row formula breakdown and a 6-step farm plan with estimated
 gas cost and time. Protocols that already record a token are set aside as
 comparables, never ranked. All 40 official watchlist slugs are on the board.
 See `board.json` → `model` / `comparables` for the full formula.
+
+## Validation (leave-one-out, from the sealed snapshot itself)
+
+The model is tested on the snapshot's own live-token protocols: each one's
+actual market cap is predicted from its category peers excluding itself,
+with the board's exact factors. `board.json` → `validation` carries the
+result: live-token count, median error, within-2x/3x/5x coverage, the naive
+global-median baseline for comparison, per-category calibration, top-10
+sensitivity to the comparable clamp and to switching growth off, and the
+band factor behind every row's `implied_low_usd` / `implied_high_usd`.
+The dashboard shows the same evidence panel plus a top-10 spotlight.
+Calibration prices protocols that already have tokens; it does not measure
+launch probability — the board ranks launch-implied value.
 
 Implied values are model estimates, not price predictions. A protocol on
 the board records no token in the sealed snapshot; that is not proof it

@@ -57,6 +57,8 @@ interface BoardRow {
   breadth: number;
   implied_value: number;
   implied_value_usd: number;
+  implied_low_usd: number;
+  implied_high_usd: number;
   value_score: number;
   signal_score: number;
   score: number;
@@ -72,6 +74,7 @@ interface BoardRow {
 interface Board {
   meta: Record<string, unknown>;
   model: Record<string, unknown>;
+  validation: Record<string, unknown>;
   comparables: Record<string, unknown>;
   summary: Record<string, any>;
   live_top: Record<string, unknown>[];
@@ -98,6 +101,10 @@ const MODEL = {
     "maturity: age>=1095d=1, >=730d=0.75, >=365d=0.5, >=180d=0.25, else 0.1 (unknown=0.5)",
   tiers: "S: score>=85, A: >=70, B: >=50, C: below 50",
   verdicts: "'Farm now' (S/A), 'Farm if cheap' (B), 'Watch only' (C)",
+  validation:
+    "leave-one-out calibration on the snapshot's own live-token protocols: each live protocol's mcap is predicted from the median mcap/TVL of its category peers EXCLUDING itself (global median when <5 peers remain), times the same growth/maturity/breadth factors; error = log10(predicted/actual). See board.validation for n, median error, within-2x/3x/5x coverage, the naive global-median baseline, and top-10 sensitivity to the comparable clamp and to switching growth off.",
+  uncertainty_band:
+    "implied_low_usd / implied_high_usd = implied divided / multiplied by the calibration band factor 10^(median |log10 error|): half of live-token predictions landed inside that factor of the actual mcap.",
 };
 
 const CHAIN_TOKENS = new Set([
@@ -326,14 +333,23 @@ function buildFarm(category: string, chains: string[]): { farm: FarmStep[]; cost
 }
 
 // ---- scoring ----
-function scoreRow(p: Proto, comp: number, compPeers: number, watchlist: boolean): BoardRow {
+function factors(p: Proto): { growth: number; maturity: number; breadth: number } {
+  const chains: string[] = Array.isArray(p.chains) && p.chains.length ? p.chains : ["Multi-Chain"];
+  const change7d = typeof p.change_7d === "number" ? p.change_7d : null;
+  const age = ageDays(p);
+  return {
+    growth: 1 + (clamp(change7d ?? 0, -60, 120) / 100) * 0.5,
+    maturity: age === null ? 0.8 : 0.6 + (Math.min(age, 1095) / 1095) * 0.4,
+    breadth: 1 + 0.02 * Math.min(chains.length - 1, 5),
+  };
+}
+
+function scoreRow(p: Proto, comp: number, compPeers: number, watchlist: boolean, bandFactor: number): BoardRow {
   const tvl = Number(p.tvl_usd) || 0;
   const chains: string[] = Array.isArray(p.chains) && p.chains.length ? p.chains : ["Multi-Chain"];
   const change7d = typeof p.change_7d === "number" ? p.change_7d : null;
   const age = ageDays(p);
-  const growth = 1 + (clamp(change7d ?? 0, -60, 120) / 100) * 0.5;
-  const maturity = age === null ? 0.8 : 0.6 + (Math.min(age, 1095) / 1095) * 0.4;
-  const breadth = 1 + 0.02 * Math.min(chains.length - 1, 5);
+  const { growth, maturity, breadth } = factors(p);
   const implied = tvl * comp * growth * maturity * breadth;
   const valueScore = clamp((100 * (Math.log10(Math.max(implied, 1)) - 6)) / 2.7, 0, 100);
   const sizeTier = tvl >= 1e9 ? 1 : tvl >= 5e8 ? 0.8 : tvl >= 1e8 ? 0.6 : tvl >= 5e7 ? 0.4 : 0.2;
@@ -369,6 +385,8 @@ function scoreRow(p: Proto, comp: number, compPeers: number, watchlist: boolean)
     breadth: Math.round(breadth * 1000) / 1000,
     implied_value: impliedUsd,
     implied_value_usd: impliedUsd,
+    implied_low_usd: Math.max(1, Math.round(impliedUsd / bandFactor)),
+    implied_high_usd: Math.round(impliedUsd * bandFactor),
     value_score: Math.round(valueScore * 10) / 10,
     signal_score: Math.round(signalScore * 10) / 10,
     score,
@@ -431,31 +449,84 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
   const watchSet = new Set(snap.watchlist);
   const big = protocols.filter((p) => (Number(p.tvl_usd) || 0) >= FLOOR_TVL);
   // Comparables from live-token peers: the market's own mcap/TVL, by category.
-  const byCat = new Map<string, number[]>();
+  const byCat = new Map<string, { slug: string; ratio: number }[]>();
   const allRatios: number[] = [];
+  const livePeers: Proto[] = [];
   for (const p of big) {
     if (hasTradingToken(p) && Number(p.mcap_usd) > 0 && Number(p.tvl_usd) > 0) {
       const r = Number(p.mcap_usd) / Number(p.tvl_usd);
       if (r > 0 && r < 50) {
         allRatios.push(r);
+        livePeers.push(p);
         const cat = String(p.category ?? "Unknown");
         const arr = byCat.get(cat) ?? [];
-        arr.push(r);
+        arr.push({ slug: String(p.slug ?? ""), ratio: r });
         byCat.set(cat, arr);
       }
     }
   }
-  const globalComp = clamp(median(allRatios), 0.05, 1.5);
-  const comparables: Record<string, { median_mcap_tvl: number; peers: number; used: boolean; effective_median_mcap_tvl: number }> = {};
-  for (const [cat, ratios] of [...byCat.entries()].sort()) {
+  const globalRaw = median(allRatios);
+  const globalComp = clamp(globalRaw, 0.05, 1.5);
+  const rawMedian = new Map<string, number>();
+  const comparables: Record<string, { median_mcap_tvl: number; raw_median_mcap_tvl: number; peers: number; used: boolean; effective_median_mcap_tvl: number }> = {};
+  for (const [cat, peers] of [...byCat.entries()].sort()) {
+    const ratios = peers.map((x) => x.ratio);
+    const raw = median(ratios);
+    rawMedian.set(cat, raw);
     const used = ratios.length >= 5;
     comparables[cat] = {
-      median_mcap_tvl: Math.round(clamp(median(ratios), 0.05, 1.5) * 1000) / 1000,
+      median_mcap_tvl: Math.round(clamp(raw, 0.05, 1.5) * 1000) / 1000,
+      raw_median_mcap_tvl: Math.round(raw * 1000) / 1000,
       peers: ratios.length,
       used,
-      effective_median_mcap_tvl: used ? Math.round(clamp(median(ratios), 0.05, 1.5) * 1000) / 1000 : Math.round(globalComp * 1000) / 1000,
+      effective_median_mcap_tvl: used ? Math.round(clamp(raw, 0.05, 1.5) * 1000) / 1000 : Math.round(globalComp * 1000) / 1000,
     };
   }
+
+  // ---- validation: leave-one-out calibration on live-token protocols ----
+  // Predict each live protocol's actual mcap from its category peers
+  // (excluding itself) with the same factors the board uses. This is the
+  // honest error bar for a pre-token implied value: no future data, no
+  // fitting on the target, everything from this sealed snapshot.
+  const errStats = (errs: number[]) => {
+    const abs = errs.map(Math.abs);
+    const within = (f: number) => Math.round((1000 * abs.filter((e) => e <= Math.log10(f)).length) / errs.length) / 10;
+    return {
+      n: errs.length,
+      median_log10_error: Math.round(median(errs) * 1000) / 1000,
+      median_abs_log10_error: Math.round(median(abs) * 1000) / 1000,
+      median_pred_over_actual: Math.round(Math.pow(10, median(errs)) * 100) / 100,
+      within_2x_pct: within(2),
+      within_3x_pct: within(3),
+      within_5x_pct: within(5),
+    };
+  };
+  const modelErrs: number[] = [];
+  const baseErrs: number[] = [];
+  const catErrs = new Map<string, number[]>();
+  for (const p of livePeers) {
+    const cat = String(p.category ?? "Unknown");
+    const slug = String(p.slug ?? "");
+    const peers = (byCat.get(cat) ?? []).filter((x) => x.slug !== slug).map((x) => x.ratio);
+    const restGlobal = livePeers.filter((x) => String(x.slug ?? "") !== slug).map((x) => Number(x.mcap_usd) / Number(x.tvl_usd));
+    const comp = peers.length >= 5 ? clamp(median(peers), 0.05, 1.5) : clamp(median(restGlobal), 0.05, 1.5);
+    const f = factors(p);
+    const pred = Number(p.tvl_usd) * comp * f.growth * f.maturity * f.breadth;
+    const base = Number(p.tvl_usd) * clamp(median(restGlobal), 0.05, 1.5) * f.growth * f.maturity * f.breadth;
+    const e = Math.log10(pred / Number(p.mcap_usd));
+    modelErrs.push(e);
+    baseErrs.push(Math.log10(base / Number(p.mcap_usd)));
+    const arr = catErrs.get(cat) ?? [];
+    arr.push(e);
+    catErrs.set(cat, arr);
+  }
+  const calibration = errStats(modelErrs);
+  const baseline = errStats(baseErrs);
+  const bandFactor = Math.round(Math.pow(10, calibration.median_abs_log10_error) * 100) / 100;
+  const calibrationByCategory = [...catErrs.entries()]
+    .filter(([, errs]) => errs.length >= 10)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([category, errs]) => ({ category, ...errStats(errs) }));
 
   const excluded: { name: string; reason: string }[] = [];
   const kept = new Map<string, Proto>();
@@ -488,11 +559,50 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
       const c = comparables[cat];
       const comp = c && c.peers >= 5 ? c.median_mcap_tvl : globalComp;
       const peers = c && c.peers >= 5 ? c.peers : allRatios.length;
-      return scoreRow(p, comp, peers, watchSet.has(String(p.slug ?? "")));
+      return scoreRow(p, comp, peers, watchSet.has(String(p.slug ?? "")), bandFactor);
     })
     // Gate sorted_by_value: rank 1 is the most valuable; implied never rises.
     .sort((a, b) => b.implied_value_usd - a.implied_value_usd || b.score - a.score || (a.slug < b.slug ? -1 : 1));
   rows.forEach((r, i) => (r.rank = i + 1));
+
+  // Sensitivity: does the top 10 survive reasonable model choices?
+  const baseTop10 = rows.slice(0, 10).map((r) => r.slug);
+  const variantTop10 = (impliedOf: (r: BoardRow) => number) =>
+    [...rows].sort((a, b) => impliedOf(b) - impliedOf(a) || (a.slug < b.slug ? -1 : 1)).slice(0, 10).map((r) => r.slug);
+  const sensitivityOf = (label: string, impliedOf: (r: BoardRow) => number) => {
+    const top = variantTop10(impliedOf);
+    return {
+      variant: label,
+      top10_overlap: top.filter((s) => baseTop10.includes(s)).length + "/10",
+      rank1_unchanged: top[0] === baseTop10[0],
+      top10: top,
+    };
+  };
+  const compAt = (r: BoardRow, hi: number) => {
+    const c = comparables[r.category];
+    const raw = c && c.peers >= 5 ? (rawMedian.get(r.category) ?? globalRaw) : globalRaw;
+    return clamp(raw, 0.05, hi);
+  };
+  const sensitivity = [
+    sensitivityOf("comparable clamp ceiling 1.00 (board uses 1.50)", (r) => (r.implied_value_usd / r.comparable) * compAt(r, 1.0)),
+    sensitivityOf("comparable clamp ceiling 2.00 (board uses 1.50)", (r) => (r.implied_value_usd / r.comparable) * compAt(r, 2.0)),
+    sensitivityOf("growth factor switched off", (r) => r.implied_value_usd / r.growth),
+    sensitivityOf("global comparable for every category", (r) => (r.implied_value_usd / r.comparable) * globalComp),
+  ];
+  const validation = {
+    method:
+      "Leave-one-out on the sealed snapshot's live-token protocols (>= $5M TVL, mcap/TVL in (0,50)): predict each protocol's actual market cap from the median mcap/TVL of its category peers excluding itself (global median if <5 peers remain), times the board's growth/maturity/breadth factors. Baseline: same, but always the global median comparable.",
+    live_token_protocols: livePeers.length,
+    calibration,
+    baseline_global_median: baseline,
+    band_factor: bandFactor,
+    band_meaning:
+      "Half of leave-one-out predictions landed within x" + bandFactor + " of the actual market cap; each row's implied_low/high uses that factor.",
+    calibration_by_category: calibrationByCategory,
+    sensitivity,
+    honesty_note:
+      "Calibration measures how well category comparables price protocols that already have tokens. A pre-token launch also depends on whether a token launches at all and on float/airdrop design, which this snapshot cannot measure; the board ranks launch-implied value, not launch probability.",
+  };
 
   const watchRows = rows.filter((r) => r.watchlist);
   const totalImplied = rows.reduce((s, r) => s + r.implied_value_usd, 0);
@@ -528,6 +638,7 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
       note: "Implied values are model estimates from TVL and category comparables, not price predictions. A protocol on the board records no token in the sealed snapshot; that is not proof it has none. Not financial advice.",
     },
     model: MODEL as unknown as Record<string, unknown>,
+    validation: validation as unknown as Record<string, unknown>,
     comparables,
     summary: {
       rows: rows.length,
@@ -537,6 +648,13 @@ function buildBoard(): { board: Board; watchlist: string[]; excluded: { name: st
       protocols_at_or_above_5m_tvl: big.length,
       protocols_in_snapshot: protocols.length,
       total_implied_value_usd: Math.round(totalImplied),
+      validation: {
+        live_token_protocols: livePeers.length,
+        median_abs_log10_error: calibration.median_abs_log10_error,
+        within_2x_pct: calibration.within_2x_pct,
+        within_3x_pct: calibration.within_3x_pct,
+        band_factor: bandFactor,
+      },
       tiers: {
         S: rows.filter((r) => r.tier === "S").length,
         A: rows.filter((r) => r.tier === "A").length,
