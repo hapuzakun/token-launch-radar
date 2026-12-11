@@ -9,40 +9,99 @@
 <body>
 <header>
 <h1>Token Launch Radar <span>— find the next token before it launches</span></h1>
-<p class="sub">Every pre-token DeFi protocol at or above $5M TVL, ranked by launch-implied value. Click any row for the full scoring breakdown and a 6-step farm plan with cost &amp; time.</p>
+<p class="sub">Pre-token DeFi protocols ≥$5M TVL, ranked by launch-implied value. Click a row for breakdown + 6-step farm plan.</p>
 <div class="chips" id="chips"></div>
+<p class="toolbar"><label>🎨 Theme <select id="theme" aria-label="Color theme"><option value="dark">Midnight</option><option value="sunset">Sunset blue</option><option value="leaf">Leaf green</option><option value="purple">Warm purple</option><option value="light">Light</option></select></label>
+<span class="toglabel">Show/hide:</span><button type="button" data-tog="clock">🕐 Clock</button><button type="button" data-tog="movers">📈 Movers</button><button type="button" data-tog="evidenceSec">🧪 Evidence</button><button type="button" data-tog="charts">📊 Charts</button><button type="button" data-tog="demo">🧪 Demo</button><button type="button" data-tog="compare">⚖ Compare</button><button type="button" data-tog="concept">💡 Concept</button></p>
+<div id="clock" class="clock" aria-label="World clock"></div>
+<p class="presentrow"><button id="presentBtn" type="button" aria-haspopup="dialog">▶ Present — 8-slide briefing</button>
+<button id="demoBtn" type="button">🧪 Demo farm simulator</button>
+<button id="compareBtn" type="button">⚖ Compare protocols</button>
+<button id="chartsBtn" type="button">📊 Charts</button>
+<button id="exportBtn" type="button">⬇ Export CSV</button>
+<span>Demo = virtual only.</span></p>
 </header>
 <div class="why"><div class="whybox"><h2>Why this board is different</h2><ul>
-<li><b>Full universe, not a sample:</b> every protocol in the sealed snapshot that records no token and passes the product test is ranked — all 40 official watchlist protocols are in here, starred.</li>
-<li><b>Auditable scoring:</b> every row shows its full formula breakdown. Recompute any number from the snapshot.</li>
-<li><b>Farm economics:</b> each protocol has a 6-step genuine-user farm plan with estimated gas cost and time — you see what farming actually costs.</li>
-<li><b>Launch-signal tiering:</b> score = 70% implied value + 30% launch signal (size, 7-day growth, chain breadth, maturity), so momentum beats raw size.</li>
-<li><b>Model sandbox below:</b> move the slider and watch the ranking move. The submitted board.json never changes.</li>
-<li><b>Calibrated, not vibes:</b> the model is leave-one-out tested on the snapshot's own live-token protocols — see the evidence panel for how close it prices tokens that already trade, and the uncertainty band on every row.</li>
+<li><b>Full universe:</b> every no-token protocol passing the product test is ranked, incl. all 40 watchlist protocols (starred).</li>
+<li><b>Auditable:</b> every row shows its full formula — recompute any number from the snapshot.</li>
+<li><b>Farm economics:</b> 6-step genuine-user plan per protocol, with gas cost and time.</li>
+<li><b>Signal tiering:</b> score = 70% value + 30% launch signal, so momentum beats raw size.</li>
+<li><b>Calibrated:</b> leave-one-out tested on live-token peers; every row carries its uncertainty band (evidence panel below).</li>
 </ul></div></div>
-<div class="spot"><h2>Top 10 spotlight — highest launch-implied value</h2><div class="cards" id="spot"></div></div>
-<div class="evidence"><div class="evidencebox"><h2>Evidence — does this model price real tokens?</h2><div id="evidence"></div></div></div>
+<div class="spot"><h2>Top 10 spotlight — highest launch-implied value</h2><p class="desc">The head of the board at a glance. Click a card for its full breakdown and farm plan; ★ saves it to your favorites.</p><div class="cards" id="spot"></div></div>
+<div class="movers" id="movers"><div class="moversbox"><h2>📈 Movers — 7-day TVL momentum</h2>
+<p class="desc">7-day TVL gainers (green) / losers (red), snapshot data — not price. <b class="krit">Kritis</b> = down 25%+: momentum leaving, farm carefully. Click for detail + note.</p>
+<div id="moversOut" class="movergrid"></div></div></div>
+<div class="evidence" id="evidenceSec"><div class="evidencebox"><h2>Evidence — does this model price real tokens?</h2><p class="desc">Purpose: prove the valuation model against tokens that already trade, before trusting it on pre-token protocols.</p><div id="evidence"></div></div></div>
+<div class="charts" id="charts"><div class="chartsbox">
+<h2>📊 Charts — where the implied value sits</h2><p class="desc">Purpose: see the top 10 and the category split visually, including uncertainty, without reading 210 rows.</p>
+<div class="chartgrid">
+<figure class="chartfig"><figcaption><b>Top 10 implied value</b> <span>(log scale; whiskers = uncertainty band, dot = estimate)</span></figcaption><div id="chartTop"></div></figure>
+<figure class="chartfig"><figcaption><b>By category</b> <span>(top categories by total implied value; label = protocols · total)</span></figcaption><div id="chartCat"></div></figure>
+</div>
+<p class="chartnote">Same board data as the table, offline. <b>⬇ Export CSV</b> downloads the filtered board.</p>
+</div></div>
+<div class="demo" id="demo"><div class="demobox">
+<h2>🧪 Demo farm simulator <span class="demotag">DEMO · virtual funds</span></h2>
+<p>Allocate a <b>$1,000 virtual balance</b>; see gas, time and a hypothetical launch scenario (airdrop share split pro-rata vs TVL). <b>Simulation only — no real funds, not financial advice.</b></p>
+<div class="demorow">
+<label>Protocol <select id="demoSel"></select></label>
+<label>Allocate $ <input id="demoAmt" type="number" min="1" step="10" value="250"></label>
+<label>Assumed airdrop to farmers % <input id="demoShare" type="number" min="0" max="50" step="1" value="5"></label>
+<button id="demoAdd" type="button">Add to demo portfolio</button>
+<button id="demoReset" type="button">Reset demo</button>
+</div>
+<div id="demoOut"></div>
+</div></div>
+<div class="demo" id="compare"><div class="demobox comparebox">
+<h2>⚖ Compare two protocols</h2><p class="desc">Purpose: pick between two farm candidates side by side; green marks the better value on each metric.</p>
+<div class="demorow"><label>A <select id="cmpA"></select></label><label>B <select id="cmpB"></select></label></div>
+<div id="cmpOut"></div>
+</div></div>
+<div class="concept" id="concept"><div class="conceptbox"><h2>💡 Concept roadmap — community layer <span class="demotag">CONCEPT · demo only, no real money</span></h2>
+<p class="desc">Where this could grow as a community product — labelled concept, no real funds move here.</p>
+<div class="conceptgrid">
+<div><h3>🌍 Local by default</h3><ul><li>Anonymous timezone/language country hint — no tracking</li><li>Own-currency display</li><li>Local rails per country (QRIS/Dana/GoPay-style)</li><li>World clock</li></ul></div>
+<div><h3>💬 Community rooms</h3><ul><li>Global + per-country rooms (Indonesia, UK, Australia…)</li><li>Search users by name/ID, open profile</li><li>Add-friend approval → chat, gift, tip in-room</li><li>Profile X/Facebook/YouTube links; share progress</li></ul></div>
+<div><h3>🎁 Rewards loop</h3><ul><li>Coupons + referral codes (% for invites)</li><li>Daily-login points for fees; XP for activity</li><li>Weekly achievements; medals 1–10, rising rewards</li><li>Daily free spin (virtual XP/USD/tokens)</li></ul></div>
+<div><h3>🏊 Liquidity pools</h3><ul><li>Simulated pool column for new tokens</li><li>Free-form contracts (amount, duration)</li><li>Stated profit terms + risks; reward at end</li><li>Simulation first, before real capital</li></ul></div>
+</div></div></div>
+<div class="boardhead"><h2>📋 The board — all ranked protocols</h2><p class="desc">Full ranking, 10 per page. Quick-search, filter, sort; click a row for breakdown, farm plan, your note.</p></div>
 <div class="controls">
-<input id="q" type="search" placeholder="Search protocol or category…">
+<input id="q" type="search" placeholder="🔎 Quick search token, category or slug…" aria-label="Quick search token, category or slug">
 <select id="cat"><option value="">All categories</option></select>
 <select id="tier"><option value="">All tiers</option><option>S</option><option>A</option><option>B</option><option>C</option></select>
 <select id="sort"><option value="implied">Sort: Implied value (rank)</option><option value="score">Sort: Score</option><option value="tvl">Sort: TVL</option><option value="growth">Sort: 7d growth</option></select>
 <label><input id="wl" type="checkbox"> Official watchlist only</label>
+<label><input id="fav" type="checkbox"> ★ My favorites only</label>
+<button id="exportBtn2" type="button" class="exportbtn">⬇ Export CSV</button>
 </div>
-<div class="sandbox"><div class="sandboxbox">
+<div class="sandbox"><div class="sandboxbox"><p class="desc" style="margin:0 0 6px">Purpose: stress-test the ranking by changing the value-vs-signal weight live; the submitted board never changes.</p>
 <strong>Model sandbox (live, does not change board.json):</strong>&nbsp;
 Value weight <input id="w" type="range" min="50" max="90" value="70" step="5"> <span id="wv">70%</span> value / <span id="sv">30%</span> signal.
 <span id="sandnote"></span>
 </div></div>
 <div class="wrap"><table>
-<thead><tr><th>#</th><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Implied value</th><th>Score</th><th>Tier</th><th class="num">7d</th><th class="num">Chains</th><th>Verdict</th></tr></thead>
+<thead><tr><th>#</th><th>★</th><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Implied value</th><th>Score</th><th>Tier</th><th class="num">7d</th><th class="num">Chains</th><th>Verdict</th></tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
+<div class="pager"><button id="pgPrev" type="button">← Prev</button><span id="pgInfo" aria-live="polite"></span><button id="pgNext" type="button">Next →</button></div>
 <div id="detail"></div>
 <footer id="foot"></footer>
 <div class="live"><div class="livebox"><h2>Live-token comparables — set aside, not ranked</h2>
-<p>Protocols that already record a token are never mixed into the board above. The largest of them are shown here only as the market evidence behind each category's comparable (median market-cap / TVL):</p>
+<p>Already-tokenized protocols, never ranked — shown only as comparable evidence (mcap/TVL):</p>
 <div id="live"></div></div></div>
+<div id="present" class="present" hidden role="dialog" aria-modal="true" aria-label="Token Launch Radar presentation">
+<div class="presentbar"><span class="presenttitle">Token Launch Radar — briefing</span>
+<span id="presentCount" aria-live="polite"></span>
+<button id="presentClose" type="button" aria-label="Close presentation">✕ Close</button></div>
+<div class="presentprogress"><i id="presentBar"></i></div>
+<div id="presentSlide" class="presentslide" aria-live="polite"></div>
+<div class="presentnav">
+<button id="presentPrev" type="button" aria-label="Previous slide">← Prev</button>
+<span id="presentDots" aria-hidden="true"></span>
+<button id="presentNext" type="button" aria-label="Next slide">Next →</button>
+</div></div>
 <script src="../data.js"></script>
 <script src="app.js"></script>
 </body>
