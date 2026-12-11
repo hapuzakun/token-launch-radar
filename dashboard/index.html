@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Launch Radar — Pre-Token Protocols Ranked</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+<h1>Token Launch Radar <span>— find the next token before it launches</span></h1>
+<p class="sub">Every pre-token DeFi protocol at or above $5M TVL, ranked by launch-implied value. Click any row for the full scoring breakdown and a 6-step farm plan with cost &amp; time.</p>
+<div class="chips" id="chips"></div>
+</header>
+<div class="why"><div class="whybox"><h2>Why this board is different</h2><ul>
+<li><b>Full universe, not a sample:</b> every protocol in the sealed snapshot that records no token and passes the product test is ranked — all 40 official watchlist protocols are in here, starred.</li>
+<li><b>Auditable scoring:</b> every row shows its full formula breakdown. Recompute any number from the snapshot.</li>
+<li><b>Farm economics:</b> each protocol has a 6-step genuine-user farm plan with estimated gas cost and time — you see what farming actually costs.</li>
+<li><b>Launch-signal tiering:</b> score = 70% implied value + 30% launch signal (size, 7-day growth, chain breadth, maturity), so momentum beats raw size.</li>
+<li><b>Model sandbox below:</b> move the slider and watch the ranking move. The submitted board.json never changes.</li>
+</ul></div></div>
+<div class="controls">
+<input id="q" type="search" placeholder="Search protocol or category…">
+<select id="cat"><option value="">All categories</option></select>
+<select id="tier"><option value="">All tiers</option><option>S</option><option>A</option><option>B</option><option>C</option></select>
+<select id="sort"><option value="implied">Sort: Implied value (rank)</option><option value="score">Sort: Score</option><option value="tvl">Sort: TVL</option><option value="growth">Sort: 7d growth</option></select>
+<label><input id="wl" type="checkbox"> Official watchlist only</label>
+</div>
+<div class="sandbox"><div class="sandboxbox">
+<strong>Model sandbox (live, does not change board.json):</strong>&nbsp;
+Value weight <input id="w" type="range" min="50" max="90" value="70" step="5"> <span id="wv">70%</span> value / <span id="sv">30%</span> signal.
+<span id="sandnote"></span>
+</div></div>
+<div class="wrap"><table>
+<thead><tr><th>#</th><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Implied value</th><th>Score</th><th>Tier</th><th class="num">7d</th><th class="num">Chains</th><th>Verdict</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<div id="detail"></div>
+<footer id="foot"></footer>
+<div class="live"><div class="livebox"><h2>Live-token comparables — set aside, not ranked</h2>
+<p>Protocols that already record a token are never mixed into the board above. The largest of them are shown here only as the market evidence behind each category's comparable (median market-cap / TVL):</p>
+<div id="live"></div></div></div>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
