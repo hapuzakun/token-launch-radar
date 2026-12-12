@@ -220,9 +220,8 @@ slide("Verdicts + next actions","Where to act first",
 ""),
 slide("Concept roadmap","Where this could grow (concept, no real money)",
 "<ul>"+
-"<li><b>Per-token community:</b> Telegram/Discord/X + members + description, events/giveaways, team track record/audit. Counts not in snapshot — concept, never invented. Small community = harder exit; big ≠ price up.</li>"+"<li><b>Staking:</b> yield/fee share, lock tiers, slashing risk (concept).</li>"+
-"<li><b>Utility ≠ liquidity:</b> utility = why hold; liquidity = can you exit. Neither in snapshot — concept, verify both.</li>"+"<li><b>Utility Score:</b> checklist — fee share, buyback/burn, ve-lock, work-token slash, access/launchpad, pays fees, referral rewards. Governance-only = weakest. Not in snapshot, never invented.</li>"+"<li><b>Local + rooms:</b> timezone/language, own currency, local rails; rooms, profiles, chat/gift/tip.</li>"+
-"<li><b>Wallet security:</b> passkey/2FA, anti-phishing, seed never asked, tx simulation, revoke allowances, hardware wallet.</li>"+
+"<li><b>Local by default:</b> timezone/language hint, own currency, local rails, world clock.</li>"+
+"<li><b>Community:</b> rooms, user search, profiles + likes, add-friend, chat/gift/tip.</li>"+
 "<li><b>Rewards loop:</b> coupons, referral %, login points, XP fees, spin, stamp, giveaways.</li>"+
 "<li><b>Pools, swap, bridge, fiat:</b> pools, swap, bridge, fiat; activity → medals 1–10.</li>"+"<li><b>Inspiration adopted:</b> quest/streak, anti-sybil badge, unlock calendar, whale + fundraising trackers.</li>"+
 "<li><b>Token launch (sim):</b> create/sell, liquidity auction from $1, verified creators, burn/buyback e.g. 20% back if fails — simulated, no promise.</li></ul>")
@@ -427,14 +426,14 @@ el.style.display=hide?"none":""; b.classList.toggle("off",hide);
 b.setAttribute("aria-pressed",String(!hide));
 });
 });
-var zones=[["Jakarta","Asia/Jakarta"],["London","Europe/London"],["New York","America/New_York"]];
+var zones=[["Jakarta","Asia/Jakarta"],["Singapore","Asia/Singapore"],["Tokyo","Asia/Tokyo"],["London","Europe/London"],["New York","America/New_York"]];
 function clock(){
 var tz=""; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||""; }catch(e){}
 var lang=(navigator.language||"").toUpperCase();
 document.getElementById("clock").innerHTML=zones.map(function(z){
 var t="—"; try{ t=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:z[1]}).format(new Date()); }catch(e){}
 return "<span>🕐 "+z[0]+" <b>"+t+"</b></span>";
-}).join("")+"<span title='Anonymous hint only: your browser timezone/language, nothing is tracked or sent'>📍 You: <b>"+esc(tz||"unknown")+"</b>"+(lang?" · "+esc(lang):"")+"</span>";
+}).join("")+"<span title='Anonymous hint only: your browser timezone/language, nothing is tracked or sent'>📍 You: <b>"+esc(tz||"unknown")+"</b>"+(lang?" · "+esc(lang):"")+" (anonymous, no tracking)</span>";
 }
 clock(); setInterval(clock,30000);
 function why(r){
