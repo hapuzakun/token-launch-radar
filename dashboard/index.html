@@ -12,7 +12,7 @@
 <p class="sub">Pre-token ≥$5M TVL, ranked by implied value. Click a row for detail.</p>
 <div class="chips" id="chips"></div>
 <div class="census" id="census" aria-label="Census and integrity"></div>
-<p class="toolbar"><label>🎨 Theme <select id="theme" aria-label="Color theme"><option value="dark">Midnight</option><option value="sunset">Sunset blue</option><option value="leaf">Leaf green</option><option value="purple">Warm purple</option><option value="light">Light</option></select></label>
+<p class="toolbar"><label>🎨 Theme <select id="theme" aria-label="Color theme"><option value="dark">Midnight</option><option value="purple">Warm purple</option><option value="light">Light</option></select></label>
 <span class="toglabel">Show/hide:</span><button type="button" data-tog="clock">🕐 Clock</button><button type="button" data-tog="movers">📈 Movers</button><button type="button" data-tog="evidenceSec">🧪 Evidence</button><button type="button" data-tog="charts">📊 Charts</button><button type="button" data-tog="demo">🧪 Demo</button><button type="button" data-tog="compare">⚖ Compare</button><button type="button" data-tog="concept">💡 Concept</button></p>
 <div id="clock" class="clock" aria-label="World clock"></div>
 <p class="presentrow"><button id="presentBtn" type="button" aria-haspopup="dialog">▶ Present — 8-slide briefing</button>
@@ -22,12 +22,11 @@
 <button id="exportBtn" type="button">⬇ Export CSV</button>
 <span>Demo = virtual only.</span> <button id="helpBtn" type="button">⌨ Keys (?)</button></p>
 </header>
-<div id="help" class="helpbox" hidden><b>Keyboard:</b> <kbd>/</kbd> search · <kbd>n</kbd>/<kbd>p</kbd> next/prev page · <kbd>?</kbd> this help · <kbd>Esc</kbd> close. Drive fast, no mouse.</div>
+<div id="help" class="helpbox" hidden><b>Keyboard:</b> <kbd>/</kbd> search · <kbd>n</kbd>/<kbd>p</kbd> next/prev page · <kbd>?</kbd> this help · <kbd>Esc</kbd> close. </div>
 <div class="why"><div class="whybox"><h2>Why this board is different</h2><ul>
 <li><b>Full universe:</b> all no-token protocols passing the test, incl. 40 watchlist.</li>
 <li><b>Auditable:</b> full formula per row — recompute from snapshot.</li>
 <li><b>Farm economics:</b> 6-step plan per protocol, gas + time + efficiency.</li>
-<li><b>Signal tiering:</b> score = 70% value + 30% signal.</li>
 <li><b>Calibrated:</b> leave-one-out tested; every row carries its uncertainty band.</li>
 </ul></div></div>
 <div class="spot"><h2>Top 10 spotlight — highest launch-implied value</h2><p class="desc">Click a card for detail; ★ = favorite.</p><div class="cards" id="spot"></div></div>
@@ -63,10 +62,10 @@
 <div class="concept" id="concept"><div class="conceptbox"><h2>💡 Concept roadmap — community layer <span class="demotag">CONCEPT · demo only, no real money</span></h2>
 
 <div class="conceptgrid">
-<div><h3>🌍 Local by default</h3><ul><li>Anonymous timezone/language hint</li><li>Own-currency display</li><li>Local rails (QRIS/Dana/GoPay-style)</li><li>World clock</li></ul></div>
-<div><h3>💬 Community rooms</h3><ul><li>Global + per-country rooms</li><li>Search users, open profile</li><li>Add-friend approval → chat, gift, tip in-room</li><li>Social links; share progress; profile likes</li></ul></div>
-<div><h3>🎁 Rewards loop</h3><ul><li>Coupons + referral %</li><li>Login points; XP pays fees</li><li>Swap/bridge/fiat activity → medals 1–10</li><li>Daily free spin (virtual); daily stamp</li><li>Host giveaways; reward to in-site balance</li><li>Quest board, streak + anti-sybil multipliers</li></ul></div>
-<div><h3>🏊 Pools, swap &amp; bridge</h3><ul><li>Pools/contracts (sim), profit + risk terms</li><li>Swap: USD↔TRX↔SOL, simulated rates</li><li>Bridge: cross-chain transfer, simulated</li><li>Fiat swap: Baht↔Rupiah↔USD (sim)</li><li>Unlock calendar; whale + fundraising trackers</li><li>Create/sell token (sim); liquidity auction from $1</li><li>Verified creator history; anti-fake checks</li><li>Burn/buyback e.g. 20% back if fails (sim, no promise)</li></ul></div>
+<div><h3>👥 Per-token community</h3><ul><li>Each token: Telegram · Discord · X + member counts + short description</li><li>Events &amp; giveaways that introduce the token to the world</li><li>Team track record: past launches, audits, update cadence</li><li><b>Honest:</b> member counts are not in the sealed snapshot — shown as concept, never invented; verify before farming</li><li><b>Risk:</b> small community = harder exit; big community ≠ price goes up</li></ul></div>
+<div><h3>🥩 Staking</h3><ul><li>Stake the token for yield / fee share (concept)</li><li>Lock tiers + early-exit penalty shown upfront</li><li>Risk note: yield is not guaranteed; slashing &amp; lock-up risk</li></ul></div>
+<div><h3>🌍 Local + rooms</h3><ul><li>Anonymous timezone/language, own currency, local rails (QRIS/Dana/GoPay-style)</li><li>Global + per-country rooms; search users, profiles + likes</li><li>Add-friend approval → chat, gift, tip</li></ul></div>
+<div><h3>🎁 Rewards + pools</h3><ul><li>Coupons, referral %, login points, XP pays fees, quests, anti-sybil badge</li><li>Giveaways; daily spin/stamp (virtual); medals 1–10</li><li>Swap/bridge/fiat (sim); pools with profit + risk terms</li><li>Create/sell token (sim); liquidity auction from $1; verified creators; burn/buyback if fails (sim, no promise)</li></ul></div>
 </div></div></div>
 <div class="boardhead"><h2>📋 The board — all ranked protocols</h2><p class="desc">10/page. Search, filter, sort, click for detail.</p></div>
 <div class="controls">
