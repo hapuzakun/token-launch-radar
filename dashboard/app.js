@@ -221,7 +221,8 @@ slide("Verdicts + next actions","Where to act first",
 slide("Concept roadmap","Where this could grow (concept, no real money)",
 "<ul>"+
 "<li><b>Per-token community:</b> Telegram/Discord/X + members + description, events/giveaways, team track record/audit. Counts not in snapshot — concept, never invented. Small community = harder exit; big ≠ price up.</li>"+"<li><b>Staking:</b> yield/fee share, lock tiers, slashing risk (concept).</li>"+
-"<li><b>Local + rooms:</b> timezone/language, own currency, local rails; rooms, profiles, chat/gift/tip.</li>"+
+"<li><b>Utility ≠ liquidity:</b> utility = why hold; liquidity = can you exit. Neither in snapshot — concept, verify both.</li>"+"<li><b>Utility Score:</b> checklist — fee share, buyback/burn, ve-lock, work-token slash, access/launchpad, pays fees, referral rewards. Governance-only = weakest. Not in snapshot, never invented.</li>"+"<li><b>Local + rooms:</b> timezone/language, own currency, local rails; rooms, profiles, chat/gift/tip.</li>"+
+"<li><b>Wallet security:</b> passkey/2FA, anti-phishing, seed never asked, tx simulation, revoke allowances, hardware wallet.</li>"+
 "<li><b>Rewards loop:</b> coupons, referral %, login points, XP fees, spin, stamp, giveaways.</li>"+
 "<li><b>Pools, swap, bridge, fiat:</b> pools, swap, bridge, fiat; activity → medals 1–10.</li>"+"<li><b>Inspiration adopted:</b> quest/streak, anti-sybil badge, unlock calendar, whale + fundraising trackers.</li>"+
 "<li><b>Token launch (sim):</b> create/sell, liquidity auction from $1, verified creators, burn/buyback e.g. 20% back if fails — simulated, no promise.</li></ul>")
